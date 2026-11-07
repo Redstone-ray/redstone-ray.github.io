@@ -1433,8 +1433,6 @@
 
   function mountAll() {
     mountFX('fingering', doc.getElementById('hero-fx'), { auto: true });
-    mountFX('rocket', doc.getElementById('toy-rocket'));
-    mountFX('plunger', doc.getElementById('toy-plunger'));
     mountFX('sumo', doc.getElementById('toy-sumo'));
     mountFX('scent', doc.getElementById('scent-lcd'));
     const portrait = doc.getElementById('portrait');

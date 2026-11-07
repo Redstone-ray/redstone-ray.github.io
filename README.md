@@ -9,7 +9,7 @@ served. It works from GitHub Pages, any static host, or a local web server.
 ## What's where
 
 ```
-index.html              the page: header, hero, work, about, toys, cv, footer, project view
+index.html              the page: header, hero, work, about, cv, footer, project view
 404.html                "pushed out of the ring" page (root-absolute links, see below)
 assets/
   css/site.css          all styles; design tokens live at the top in :root
@@ -18,9 +18,7 @@ assets/
                         routing, theme toggle, clock; mounts the toys
   js/fx/                the interactive toys, one file each:
     fingering.js          hero: grow a fluid flower (viscous fingering)
-    rocket.js             "Hit the apogee" airbrake game
-    plunger.js            "Beat the plunger" reaction game
-    sumo.js               "Stay in the ring" (also on 404.html)
+    sumo.js               "Stay in the ring" on 404.html
     goose.js              the goose
     scent.js              the Aroma LCD in the footer (changes the accent colour)
     thermal.js            thermal-camera mode on the portrait
