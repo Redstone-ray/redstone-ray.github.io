@@ -97,6 +97,13 @@ pages show **no** lab photos, videos, renders or data, only vector illustrations
 this site (`concept-*.svg`). Keep it that way until the work is published, and check with
 the lab before adding anything real.
 
+The Liquafilm page shows one real photo: the prototype being tested in HouseZero, already
+published by Harvard CGBC on its
+[experimentation page](https://harvardcgbc.org/housezero-experimentation/) (photo by Sarah
+Bastille). It is **hotlinked** from `harvardcgbc.org` and credited in its caption. To stop
+depending on their server, save a copy into `assets/media/liquafilm/` (a `.webp` plus a
+720 px `-sm.webp`) and switch the URL in `data.js`.
+
 The viscous-fingering page shows one real image: the Visions of the Wyss 2026 winner,
 already published by the Wyss Institute
 ([post](https://wyss.harvard.edu/news/visions-of-the-wyss-2026/)), saved as
@@ -229,9 +236,9 @@ the proxy on later, set SSL/TLS to **Full (strict)**.
 
 ## Notes
 
-- **No tracking.** The only outside requests are Google Fonts and Musashi's image
-  server (for the ball-joint tile and page, see above), which sees a visitor's IP
-  address like any image host would.
+- **No tracking.** The only outside requests are Google Fonts and two image hosts:
+  Musashi's (the ball-joint tile and page) and Harvard CGBC's (one photo on the
+  Liquafilm page), see above. Each sees a visitor's IP address like any image host would.
 - **Saved in the browser:** your theme choice (`rd-theme`), the motion switch
   (`rd-motion`), plus small conveniences from the toys, like best scores and the
   chosen scent. Nothing is sent anywhere.

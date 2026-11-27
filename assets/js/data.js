@@ -28,7 +28,9 @@
 
   The Harvard (Aizenberg Lab) and Cornell work is unpublished, so those
   projects show illustrations and simulations made for this site, never lab
-  photos, footage or data.
+  photos, footage or data. The exceptions are images an institution has
+  already published (the Wyss 2026 winner; the Harvard CGBC photo of the
+  Liquafilm prototype), each credited in its caption.
 */
 
 window.SITE = {
@@ -141,10 +143,12 @@ window.PROJECTS = [
       'Liquafilm is a retrofittable, fluid-filled window screen. Thin cavities fill with a water-based fluid to dim, blur or filter sunlight, drain to go clear, and hold either state with no standby power.'
     ],
     links: [
-      { label: 'Harvard SEAS feature', url: 'https://seas.harvard.edu/news/window-heating-and-cooling' }
+      { label: 'Harvard SEAS feature', url: 'https://seas.harvard.edu/news/window-heating-and-cooling' },
+      { label: 'HouseZero experimentation, Harvard CGBC', url: 'https://harvardcgbc.org/housezero-experimentation/' }
     ],
     cover: { type: 'image', src: 'assets/media/liquafilm/concept-cover.svg', still: 'assets/media/liquafilm/concept-cover-still.svg', tone: 'light', bg: '#f4f2ee', lead: false, aspect: 1.12, alt: 'Concept illustration: a window screen that fills with amber liquid to dim the sunlight, then drains clear again' },
     gallery: [
+      { type: 'image', src: 'https://harvardcgbc.org/wp-content/uploads/2026/10/260821_salata_038-1536x1022.jpg', aspect: 1.503, alt: 'Richard Ding and Raphael Kay beside the Liquafilm prototype, a black-framed panel fitted in a window opening at HouseZero, with a monitor above it', caption: 'Testing the prototype in HouseZero, with Raphael Kay. Photo by Sarah Bastille, via Harvard CGBC.', wide: true },
       { type: 'compare', before: 'assets/media/liquafilm/concept-drained.svg', after: 'assets/media/liquafilm/concept-filled.svg', labels: ['drained', 'filled'], alt: 'The same window drained and filled with amber liquid (concept illustration)', caption: 'Drained and filled.', wide: true },
       { type: 'image', src: 'assets/media/liquafilm/concept-modes.svg', aspect: 2.5, alt: 'Concept diagram of three modes: dim tints the glass amber and weakens the light, blur frosts it and scatters the light, filter lets some colours through and blocks others', caption: 'Dim, blur, filter.', wide: true },
       { type: 'image', src: 'assets/media/liquafilm/concept-layers.svg', aspect: 1.6, alt: 'Exploded concept diagram: the existing window, a thin liquid cavity between two glass sheets, and a frame, with a pump, reservoir and light and temperature sensors', caption: 'The layers.', wide: true }
@@ -268,12 +272,12 @@ window.PROJECTS = [
     tags: ['ESP32', 'PCB design', 'IoT', 'peristaltic pumps'],
     body: [
       'Inspired by the scent effects on theme-park rides. Aroma has swappable essential-oil reservoirs, peristaltic pumps to dose them and an ultrasonic atomizer.',
-      'A custom ESP32 board runs the pumps, water-level sensing, an LCD, Bluetooth and a web scheduler, and the firmware changes scent to fit whatever music is playing.',
-      'The animation is a render.'
+      'A custom ESP32 board runs the pumps, water-level sensing, an LCD, Bluetooth and a web scheduler, and the firmware changes scent to fit whatever music is playing.'
     ],
     links: [{ label: 'Code on GitHub', url: 'https://github.com/Redstone-ray/Aroma' }],
-    cover: { type: 'video', src: 'assets/media/aroma/running.mp4', poster: 'assets/media/aroma/running-poster.webp', tone: 'dark', scrim: 'strong', bg: '#cdcbc8', aspect: 1.333, alt: 'Render of Aroma running: a slug of lavender oil, then orange, climbs out of its glass vial through a thin tube and over the cork to the pumps, while mist rises from the brass chimney on the mixing tank' },
+    cover: { type: 'image', src: 'assets/media/aroma/render.webp', tone: 'light', bg: '#ffffff', aspect: 1.123, alt: 'Render of the diffuser with a bank of oil reservoirs' },
     gallery: [
+      { type: 'video', src: 'assets/media/aroma/running.mp4', poster: 'assets/media/aroma/running-poster.webp', alt: 'Render of Aroma running: a slug of lavender oil, then orange, climbs out of its glass vial through a thin tube and over the cork to the pumps, while mist rises from the brass chimney on the mixing tank', caption: 'The animation is a render.' },
       { type: 'image', src: 'assets/media/aroma/lcd.webp', alt: 'Custom circuit board with an LCD reading Aroma, scent lavender, water low', caption: 'The board.' },
       { type: 'image', src: 'assets/media/aroma/studio.webp', alt: 'Render of Aroma: four glass vials of essential oil in an aluminium rack, a frosted mixing tank with a walnut lid and brass chimney, and a water bottle, on a white base with a walnut deck, an LCD and a knob', caption: 'The full assembly.' },
       { type: 'image', src: 'assets/media/aroma/render.webp', alt: 'Render of the diffuser with a bank of oil reservoirs', caption: 'The reservoir bank.' }
@@ -289,15 +293,15 @@ window.PROJECTS = [
     tags: ['PID', 'force-torque sensing', 'parallel mechanisms', 'Simulink', 'computer vision'],
     body: [
       'A team project: a 3-DoF Stewart platform, where three servos tilt a plate to keep a ball where you ask. The course version tracks a 2.7 g ping-pong ball with a camera. We found the ball by feel instead: a three-axis force-torque sensor under the plate reads the tipping moments the ball makes.',
-      'That took a 538 g steel ball, 200 times heavier, and the platform was rebuilt around it: a topology-optimized plate 14% lighter and 12% stiffer than a standard cutout design, wider links, and a protection circuit for servos the falling ball could back-drive. Decoupled x and y PID loops keep it balanced, and a Simulink study compared trajectory planners. We also built a spherical parallel manipulator with pin joints only, to show the ball joints could go.',
-      'The animation is simulated.'
+      'That took a 538 g steel ball, 200 times heavier, and the platform was rebuilt around it: a topology-optimized plate 14% lighter and 12% stiffer than a standard cutout design, wider links, and a protection circuit for servos the falling ball could back-drive. Decoupled x and y PID loops keep it balanced, and a Simulink study compared trajectory planners. We also built a spherical parallel manipulator with pin joints only, to show the ball joints could go.'
     ],
     links: [
       { label: 'Code on GitHub', url: 'https://github.com/Redstone-ray/3YDP' }
     ],
-    cover: { type: 'video', src: 'assets/media/balancer/stewart.mp4', poster: 'assets/media/balancer/stewart-poster.webp', tone: 'light', bg: '#f4f2ee', aspect: 1.333, alt: 'Animated drawing of a three-servo Stewart platform tilting its plate to roll a steel ball to a series of setpoints and around a circle, with a top view beside it' },
+    cover: { type: 'video', src: 'assets/media/balancer/demo.mp4', poster: 'assets/media/balancer/demo-poster.webp', tone: 'dark', bg: '#000000', aspect: 1.778, alt: 'The finished platform holding a ball on its plate in a dark room, its LED ring turning green once the ball is balanced' },
     gallery: [
       { type: 'video', src: 'assets/media/balancer/demo.mp4', poster: 'assets/media/balancer/demo-poster.webp', alt: 'The finished platform holding a ball on its plate in a dark room, its LED ring turning green once the ball is balanced', caption: 'Balanced: the ring turns green.', wide: true },
+      { type: 'video', src: 'assets/media/balancer/stewart.mp4', poster: 'assets/media/balancer/stewart-poster.webp', alt: 'Animated drawing of a three-servo Stewart platform tilting its plate to roll a steel ball to a series of setpoints and around a circle, with a top view beside it', caption: 'The animation is simulated.' },
       { type: 'image', src: 'assets/media/balancer/platform.webp', alt: 'The finished platform: a black plate on three dark linkages driven by servos on a clear acrylic base, lit blue from behind', caption: 'The finished platform.' },
       { type: 'image', src: 'assets/media/balancer/platform-cad.webp', alt: 'CAD of the redesigned platform: a topology-optimized plate over a load-cell plate, three linkages and three servos on a base plate', caption: 'The heavy-ball redesign, in CAD.' },
       { type: 'image', src: 'assets/media/balancer/plate.webp', alt: 'A circular plate with organic, branching cut-outs from topology optimization', caption: 'A topology-optimized plate.' },
