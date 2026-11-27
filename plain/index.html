@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Richard Ding — plain version</title>
+  <meta name="description" content="Richard Ding builds hardware that moves fluids, light and rockets, and the control systems that keep it all in line. Mechatronics Engineering at the University of Waterloo; Research Fellow in the Aizenberg Lab at Harvard SEAS.">
+  <meta name="author" content="Richard Ding">
+  <!-- Same content as the home page, so it points search engines there. -->
+  <link rel="canonical" href="https://richardding.ca/">
+  <meta name="robots" content="noindex, follow">
+  <meta name="theme-color" content="#f4f2ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#120d08" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <!-- display=optional: the text never re-flows when the font arrives. -->
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=optional">
+  <link rel="stylesheet" href="/assets/css/plain.css">
+
+  <!-- The theme chosen on the main site, if any; otherwise the system preference (CSS). -->
+  <script>
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('rd-theme'); } catch (e) {}
+      if (t === 'filled') document.documentElement.setAttribute('data-theme', 'dark');
+      else if (t === 'drained') document.documentElement.setAttribute('data-theme', 'light');
+    })();
+  </script>
+
+  <script src="/assets/js/data.js" defer></script>
+  <script src="/assets/js/plain.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="top">
+    <p class="back"><a href="/">full site</a></p>
+    <h1>Richard Ding</h1>
+    <div id="intro"></div>
+  </header>
+
+  <nav id="contents" aria-labelledby="contents-label" hidden>
+    <h2 id="contents-label">Contents</h2>
+  </nav>
+
+  <main id="main">
+    <noscript>
+      <p>This page lists its content with JavaScript. See the <a href="/">main site</a>, or email <a href="mailto:richard.ding@uwaterloo.ca">richard.ding@uwaterloo.ca</a>.</p>
+    </noscript>
+  </main>
+</body>
+</html>

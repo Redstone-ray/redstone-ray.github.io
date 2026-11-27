@@ -11,8 +11,11 @@ served. It works from GitHub Pages, any static host, or a local web server.
 ```
 index.html              the page: header, hero, work, about, cv, footer, project view
 404.html                "pushed out of the ring" page (root-absolute links, see below)
+plain/index.html        the plain version: text and images, no animation (see below)
 assets/
   css/site.css          all styles; design tokens live at the top in :root
+  css/plain.css         styles for the plain version only (does not load site.css)
+  js/plain.js           builds the plain version from data.js, once, on load
   js/data.js            ALL content: text, projects, CV, links  ← edit this
   js/site.js            renders the page from data.js, grid, project view,
                         routing, theme toggle, clock; mounts the toys
@@ -22,6 +25,11 @@ assets/
     goose.js              the goose
     scent.js              the Aroma LCD in the footer (changes the accent colour)
     thermal.js            thermal-camera mode on the portrait
+    tube.js               the liquid line that runs from the hero down the left margin to "Say hi"
+    meniscus.js           the liquid surface on the hero's bottom edge and the footer's top edge
+    wipe.js               the bloom that opens a project page
+    worklist.js           the "list" view of the work (a text index with cover previews)
+    timeline.js           the drawn timeline above the CV
   media/<project>/      images (*.webp + 720px *-sm.webp), videos (*.mp4 + *-poster.webp),
                         illustrations (concept-*.svg, animated ones with a *-still.svg twin)
   favicon.svg
@@ -38,14 +46,17 @@ and the rest of the page carries on.
 Almost everything is in **`assets/js/data.js`**. You shouldn't need to touch the HTML for routine updates.
 
 - **Hero, about text, facts, degree dates, CV, links**: edit `window.SITE`.
-  Words wrapped in `<em>` in the hero headline become accent-coloured italics.
+  Words wrapped in `<em>` in the hero headline are set upright in the accent
+  colour and fill with it as the headline comes in.
+  The first `about` paragraph is the large lede beside the portrait; the rest
+  are the prose under it.
 - **Projects**: edit `window.PROJECTS`. Each project has a `slug` (used in the
-  URL, e.g. `#/work/liquafilm`), a one-sentence `caption` for its tile, a
-  `cover`, and a `gallery`. Gallery items can be an `image`, a `video`, or a
+  URL, e.g. `#/work/liquafilm`), a one-sentence `caption` (set under its tile,
+  below the `title` and `year`, at most two lines), a `cover`, and a `gallery`. Gallery items can be an `image`, a `video`, or a
   `compare` (a before/after slider). Set `wide: true` to make an image span
   the full width. Set `hidden: true` to hide a project without deleting it.
 - **Grid order**: edit `window.LAYOUT`. Each inner array is one row on desktop.
-  Tiles in a row share a height, and their widths follow each cover's `aspect`.
+  The pictures in a row share a height, and their widths follow each cover's `aspect`.
   Projects not listed in LAYOUT are appended at the end, three per row.
 - **Animated SVG covers**: give the cover a `still` (a frozen copy). Visitors who
   prefer reduced motion, or who press **pause motion**, get the still instead.
@@ -69,8 +80,9 @@ list and the meta description.
 - Videos: H.264 `.mp4`, muted and short, plus a `-poster.webp` for the first frame.
   They autoplay only while on screen, and never for visitors who prefer reduced motion.
 - Illustrations: `.svg` drawn on the site's paper colour (`#f4f2ee`), with `width` and
-  `height` on the root `<svg>` so the page knows their shape. They are shown at any
-  size on a plate of the same paper, so they read as one sheet. The labelled diagrams
+  `height` on the root `<svg>` so the page knows their shape. In the light theme the
+  page itself is that paper, so a drawing sits on the page with no edge; in the dark
+  theme it keeps a dimmed paper plate. The labelled diagrams
   carry larger phone labels inside the file (an `@media` rule, which inside an image
   sees the image's own width). A very wide diagram can also have a tall twin for
   phones: set `srcNarrow` and `aspectNarrow` on its gallery entry (the plunger
@@ -97,6 +109,18 @@ credited in each caption. They are **hotlinked**: the page loads them straight f
 `musashiamericas.com`. If you'd rather not depend on their server (or they ask you not
 to), save copies into `assets/media/musashi/` (a `.webp` plus a 720 px `-sm.webp`
 each) and switch the five URLs in `data.js` to those paths.
+
+## Plain version
+
+`/plain/` (the "plain" link in the header) is the same content as one still document:
+text and images, no animation, no video, no canvas. It is for reading without motion,
+on a slow connection, or with assistive tech. Videos appear as their posters, animated
+drawings as their `still` twins, and compare sliders as their two images in turn.
+
+`assets/js/plain.js` builds it from `data.js` on load (same project order as the grid,
+same CV groups), so it needs no separate upkeep: edit `data.js` and both pages change.
+It carries `<meta name="robots" content="noindex, follow">` and a canonical link to the
+home page, since it duplicates it.
 
 ## Previewing locally
 

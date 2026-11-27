@@ -160,20 +160,23 @@
       eb.replaceChildren.apply(eb, kids);
     }
 
-    // About copy
+    // About copy: the first paragraph is the lede, set large beside the portrait;
+    // the rest is the prose under it.
+    const lede = $('#about-lede');
     const copy = $('#about-copy');
     if (copy && Array.isArray(SITE.about) && SITE.about.length) {
-      copy.replaceChildren.apply(copy, SITE.about.map(function (html, i) {
-        return h('p', { class: i === 0 ? 'about__lede' : null, html: html });
-      }));
+      const paras = SITE.about.slice();
+      if (lede) lede.innerHTML = paras.shift();
+      copy.replaceChildren.apply(copy, paras.map(function (html) { return h('p', { html: html }); }));
       $$('a[href^="http"]', copy).forEach(markNewTab);
+      if (lede) $$('a[href^="http"]', lede).forEach(markNewTab);
     }
 
     // Facts
     const facts = $('#facts');
     if (facts && Array.isArray(SITE.facts)) {
       facts.replaceChildren.apply(facts, SITE.facts.map(function (f) {
-        return h('div', null, [h('dt', { text: f.k }), h('dd', { text: f.v })]);
+        return h('div', { class: 'facts__row' }, [h('dt', { text: f.k }), h('dd', { text: f.v })]);
       }));
     }
 
@@ -188,7 +191,7 @@
     }
 
     const count = $('#work-count');
-    if (count) count.textContent = '(' + PROJECTS.length + ')';
+    if (count) count.textContent = PROJECTS.length + (PROJECTS.length === 1 ? ' project' : ' projects');
   }
 
   function renderDegree() {
@@ -237,39 +240,51 @@
     const cv = SITE && SITE.cv;
     if (!body || !cv) return;
 
-    const item = function (e) {
-      return h('li', { class: 'cv__item' }, [
-        h('span', { class: 'cv__when', text: e.when || '' }),
-        h('div', null, [
-          h('p', { class: 'cv__what', text: e.what || '' }),
-          e.where ? h('p', { class: 'cv__where', text: e.where }) : null,
-          e.note ? h('p', { class: 'cv__note', text: e.note }) : null
-        ])
-      ]);
+    // Every row carries data-cv-key="<group>:<index>" (index into SITE.cv.<group>),
+    // so the timeline above the list (fx/timeline.js) can light the matching row.
+    const item = function (key) {
+      return function (e, i) {
+        return h('li', { class: 'cv__item', 'data-cv-key': key + ':' + i }, [
+          h('span', { class: 'cv__when', text: e.when || '' }),
+          h('div', { class: 'cv__body-col' }, [
+            h('p', { class: 'cv__what', text: e.what || '' }),
+            e.where ? h('p', { class: 'cv__where', text: e.where }) : null,
+            e.note ? h('p', { class: 'cv__note', text: e.note }) : null
+          ])
+        ]);
+      };
     };
-    const kv = function (e) {
-      return h('li', { class: 'cv__item' }, [
-        h('span', { class: 'cv__key', text: e.k || '' }),
-        h('p', { class: 'cv__val', text: e.v || '' })
-      ]);
+    const kv = function (key) {
+      return function (e, i) {
+        return h('li', { class: 'cv__item cv__item--kv', 'data-cv-key': key + ':' + i }, [
+          h('span', { class: 'cv__key', text: e.k || '' }),
+          h('p', { class: 'cv__val', text: e.v || '' })
+        ]);
+      };
     };
-    const group = function (title, list, fn) {
+    const group = function (key, title, list, fn, short) {
       if (!Array.isArray(list) || !list.length) return null;
-      return h('div', { class: 'cv__group' }, [
+      return h('div', { class: 'cv__group' + (short ? ' cv__group--short' : ''), 'data-cv-group': key }, [
         h('h3', { class: 'cv__h', text: title }),
-        h('ol', { class: 'cv__list' }, list.map(fn || item))
+        h('ol', { class: 'cv__list' }, list.map((fn || item)(key)))
       ]);
     };
     const pubs = cv.publications && cv.publications.show ? cv.publications.items : null;
 
+    // The short lists sit side by side in one band instead of three thin columns
+    // under three mostly empty headings.
+    const shorts = [
+      group('talks', 'Talks', cv.talks, null, true),
+      group('awards', 'Awards', cv.awards, null, true),
+      group('service', 'Service', cv.service, null, true)
+    ].filter(Boolean);
+
     body.replaceChildren.apply(body, [
-      group('Experience', cv.experience),
-      group('Education', cv.education),
-      pubs ? group('Publications', pubs) : null,
-      group('Talks', cv.talks),
-      group('Awards', cv.awards),
-      group('Service', cv.service),
-      group('Skills', cv.skills, kv)
+      group('experience', 'Experience', cv.experience),
+      group('education', 'Education', cv.education),
+      pubs ? group('publications', 'Publications', pubs) : null,
+      shorts.length ? h('div', { class: 'cv__band' }, shorts) : null,
+      group('skills', 'Skills', cv.skills, kv)
     ].filter(Boolean));
 
     // Links row
@@ -294,27 +309,39 @@
 
   /* ======================================================================
      Reveal-on-scroll (once)
+     The stagger is handed to CSS as --rd (ms) so a reveal can delay its parts
+     (a tile's image level, then its caption) from one number. `dur` is how long
+     the CSS takes; the classes are cleaned up only after it, so nothing jumps.
      ====================================================================== */
-  function revealOnce(els, cls, stagger) {
-    if (!els.length || reduced() || !('IntersectionObserver' in window)) return;
+  function revealOnce(els, cls, stagger, dur, root) {
+    if (!els.length || reduced() || !('IntersectionObserver' in window)) return null;
     els.forEach(function (el) { el.classList.add(cls); });
     const io = new IntersectionObserver(function (entries) {
       const hits = entries.filter(function (e) { return e.isIntersecting; });
       hits.sort(function (a, b) {
         return (a.boundingClientRect.top - b.boundingClientRect.top) || (a.boundingClientRect.left - b.boundingClientRect.left);
       });
-      hits.forEach(function (e, i) {
+      let lastTop = null, i = -1;
+      hits.forEach(function (e) {
         const el = e.target;
         io.unobserve(el);
-        el.style.transitionDelay = (i * stagger) + 'ms';
+        // a new row (a different top) adds a beat; siblings in a row step by `stagger`
+        const top = Math.round(e.boundingClientRect.top);
+        i += lastTop === null || Math.abs(top - lastTop) < 4 ? 1 : 2;
+        lastTop = top;
+        const d = i * stagger;
+        el.style.setProperty('--rd', d + 'ms');
+        el.style.transitionDelay = d + 'ms';
         el.classList.add('is-in');
         setTimeout(function () {
           el.classList.remove(cls, 'is-in');
           el.style.transitionDelay = '';
-        }, 900 + i * stagger);
+          el.style.removeProperty('--rd');
+        }, (dur || 900) + d + 60);
       });
-    }, { threshold: .08, rootMargin: '0px 0px -5% 0px' });
+    }, { root: root || null, threshold: .08, rootMargin: '0px 0px -5% 0px' });
     els.forEach(function (el) { io.observe(el); });
+    return io;
   }
 
   /* ======================================================================
@@ -355,7 +382,8 @@
     });
 
     setupTileVideos();
-    revealOnce(Array.from(grid.tiles.values()), 'will-reveal', 60);
+    // a short plain fade (no wipe: it masked videos while they started)
+    revealOnce(Array.from(grid.tiles.values()), 'will-reveal', 60, 500);
   }
 
   function aspectOf(p) {
@@ -377,8 +405,11 @@
       for (let i = 0; i < grid.order.length; i += n) groups.push(grid.order.slice(i, i + n));
     }
     const frag = doc.createDocumentFragment();
-    groups.forEach(function (g, ri) {
-      const row = h('div', { class: 'grid__row' + (mode === 'd' && ri % 2 === 1 ? ' grid__row--inset' : '') });
+    groups.forEach(function (g) {
+      // Every row spans the content width (true justified rows). --sum and --n let
+      // the CSS cap a very tall row's height and left-align it instead.
+      const row = h('div', { class: 'grid__row' });
+      let sum = 0;
       g.forEach(function (p) {
         const t = grid.tiles.get(p.slug);
         let a = aspectOf(p);
@@ -387,8 +418,11 @@
         t.style.setProperty('--a', String(a));
         // flex-grow below 1 would leave a lone portrait tile short of the row's width
         t.style.flexGrow = g.length === 1 && a < 1 ? '1' : '';
+        sum += a;
         row.append(t);
       });
+      row.style.setProperty('--sum', String(sum));
+      row.style.setProperty('--n', String(g.length));
       frag.append(row);
     });
     grid.el.replaceChildren(frag);
@@ -399,21 +433,24 @@
 
   function makeTile(p, sizes) {
     const c = p.cover || {};
+    // tone now only says whether the cover is a light render (dimmed in the filled theme)
     const tone = c.tone === 'light' ? 'light' : 'dark';
     const contain = c.fit === 'contain';
     const bg = c.bg || '';
     const nearWhite = /^#(f{3}|f{6}|f[0-9a-f]f[0-9a-f]f[0-9a-f])$/i.test(bg);
 
     const paper = tone === 'light' && !contain && c.type !== 'video';
-    // An illustration drawn on its own paper: the tile is that paper, edge to edge.
+    // An illustration drawn on its own paper: the frame is that paper, edge to edge,
+    // and on the paper page it has no edge at all.
     const sheet = paper && /\.svg$/i.test(c.src || '');
     const a = h('a', {
-      class: 'tile tile--' + tone + (contain ? ' tile--contain' : '') + (paper ? ' tile--paper' : '') + (sheet ? ' tile--sheet' : '') + (c.hover ? ' tile--has-hover' : '') + (nearWhite ? ' tile--edge' : '') + (c.scrim === 'strong' ? ' tile--scrim-strong' : '') + (c.feather ? ' tile--feather' : ''),
+      class: 'tile tile--' + tone + (contain ? ' tile--contain' : '') + (paper ? ' tile--paper' : '') + (sheet ? ' tile--sheet' : '') + (c.hover ? ' tile--has-hover' : '') + (nearWhite ? ' tile--edge' : '') + (c.feather ? ' tile--feather' : ''),
       href: '#/work/' + p.slug,
       'data-slug': p.slug,
       'aria-label': p.title + '. ' + p.caption,
       style: bg ? { '--tile-bg': bg } : null
     });
+    const frame = h('div', { class: 'tile__frame' });
 
     const media = h('div', { class: 'tile__media' });
     if (c.type === 'video' && c.src) {
@@ -436,17 +473,17 @@
       if (c.hover) media.append(responsiveImg(c.hover, '', sizes, 'tile__img tile__img--hover'));
       if (paper && !sheet) base.addEventListener('load', function () { matchPaper(a, base); }, { once: true });
     }
-    a.append(media);
-    if (tone === 'dark' && !contain) a.append(h('div', { class: 'tile__scrim', 'aria-hidden': 'true' }));
-    a.append(h('div', { class: 'tile__text', 'aria-hidden': 'true' }, [
-      h('p', { class: 'tile__meta', text: [p.year, p.where].filter(Boolean).join(' · ') }),
-      h('p', { class: 'tile__cap', text: p.caption })
+    frame.append(media);
+    a.append(frame);
+    // The caption sits under the picture, like a plate caption in a book. The link's
+    // name comes from aria-label, so this block is hidden from screen readers.
+    a.append(h('div', { class: 'tile__info', 'aria-hidden': 'true' }, [
+      h('p', { class: 'tile__head' }, [
+        h('span', { class: 'tile__title' }, h('span', { class: 'tile__title-t', text: p.title })),
+        p.year ? h('span', { class: 'tile__year', text: p.year }) : null
+      ]),
+      p.caption ? h('p', { class: 'tile__cap', text: p.caption }) : null
     ]));
-
-    a.addEventListener('click', function (e) {
-      if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      pv.pending = { scroll: window.scrollY, hash: location.hash, origin: a, viaNav: true };
-    });
     return a;
   }
 
@@ -514,8 +551,9 @@
       else raf = 0;
     };
     const kick = function () { if (!raf) raf = requestAnimationFrame(step); };
+    // Tiles only: over the list the floating cover preview already follows the pointer.
     const test = function (target) {
-      const t = target && target.closest ? target.closest('.tile') : null;
+      const t = target && target.closest ? target.closest('.tile__frame') : null;
       set(!!t && !pv.open);
     };
 
@@ -548,9 +586,54 @@
     dlg: null, sheet: null, content: null,
     open: false, slug: null, viaNav: false,
     returnScroll: 0, returnHash: '', origin: null,
-    pending: null, io: null, videos: [], onToggle: [],
-    closeTimer: 0, swapTimer: 0, baseTitle: doc.title
+    pending: null, io: null, revealIO: null, videos: [], onToggle: [],
+    closeTimer: 0, swapTimer: 0, baseTitle: doc.title, wipeRun: 0
   };
+  const fxInst = { worklist: null, tube: null };
+
+  // The page element a project opens from: the list row when the list is showing,
+  // else the grid tile.
+  function originFor(slug) {
+    const wl = fxInst.worklist;
+    if (wl && typeof wl.view === 'function' && wl.view() === 'list' && typeof wl.rowFor === 'function') {
+      const r = wl.rowFor(slug);
+      if (r) return r;
+    }
+    return grid.tiles.get(slug) || null;
+  }
+  // Its picture: a tile's frame, or the row itself.
+  function pictureOf(el) {
+    if (!el) return null;
+    return (el.querySelector && el.querySelector('.tile__frame')) || el;
+  }
+  // Centre of the origin's picture, clamped into the viewport; the viewport
+  // centre when it is hidden or off screen.
+  function originPoint(el) {
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const mid = { x: vw / 2, y: vh / 2 };
+    const pic = pictureOf(el);
+    if (!pic || !pic.getBoundingClientRect) return mid;
+    const r = pic.getBoundingClientRect();
+    if (!r.width || !r.height || r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) return mid;
+    return {
+      x: clamp(r.left + r.width / 2, 0, vw),
+      y: clamp(Math.max(r.top, 0) / 2 + Math.min(r.bottom, vh) / 2, 0, vh)
+    };
+  }
+  const canWipe = function () { return !reduced() && window.FX && FX.wipe && typeof FX.wipe.open === 'function'; };
+
+  // One handler for every way into a project from the page (grid tiles and list
+  // rows): remember where the visitor was so "all work", Back and Esc return there.
+  function setupWorkLinks() {
+    doc.addEventListener('click', function (e) {
+      const a = e.target.closest && e.target.closest('a[href^="#/work/"]');
+      if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+      if (!a.closest('#grid, #work-list')) return;
+      // A pointer click blooms from the pointer; Enter (detail 0) from the picture.
+      const point = e.detail > 0 && (e.clientX || e.clientY) ? { x: e.clientX, y: e.clientY } : originPoint(a);
+      pv.pending = { scroll: window.scrollY, hash: location.hash, origin: a, viaNav: true, point: point };
+    });
+  }
 
   function slugFromHash(hash) {
     const m = (hash || '').match(ROUTE);
@@ -635,22 +718,33 @@
     pv.viaNav = !!pend.viaNav;
     pv.returnScroll = pend.scroll != null ? pend.scroll : window.scrollY;
     pv.returnHash = pv.viaNav ? (pend.hash || '') : '';
-    pv.origin = pend.origin || grid.tiles.get(slug) || null;
+    pv.origin = pend.origin || originFor(slug);
     pv.open = true;
     clearTimeout(pv.closeTimer);
+    // Deep links (no click) bloom from the middle of the screen.
+    const point = pend.point || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
     renderProject(slug);
     lockScroll(true);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
     pv.dlg.classList.remove('is-closing');
+    const wipe = canWipe();
+    // The bloom replaces the slide: the sheet sits still while the front grows.
+    if (wipe) pv.dlg.classList.add('is-wiping', 'is-open');
     if (!pv.dlg.open) pv.dlg.showModal();
     pv.sheet.scrollTop = 0;
     pv.sheet.classList.remove('is-scrolled');
     try { pv.sheet.focus({ preventScroll: true }); } catch (e) { pv.sheet.focus(); }
 
-    if (reduced()) pv.dlg.classList.add('is-open');
+    if (wipe) {
+      const run = ++pv.wipeRun;
+      FX.wipe.open(pv.dlg, point).then(function () {
+        if (run === pv.wipeRun && pv.open) pv.dlg.classList.remove('is-wiping');
+      });
+    } else if (reduced()) pv.dlg.classList.add('is-open');
     else {
+      pv.dlg.classList.remove('is-wiping');
       void pv.sheet.offsetWidth; // commit the off-screen start state
       requestAnimationFrame(function () { pv.dlg.classList.add('is-open'); });
     }
@@ -676,36 +770,61 @@
     clearTimeout(pv.closeTimer);
     pv.videos.forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } });
 
-    const finish = function () {
-      pv.sheet.removeEventListener('transitionend', onEnd);
-      clearTimeout(fallback);
-      if (pv.open) return; // reopened meanwhile
-      pv.dlg.classList.remove('is-open', 'is-closing');
-      if (pv.dlg.open) pv.dlg.close();
-      teardownMedia();
-      pv.content.replaceChildren();
-      pv.slug = null;
-      doc.title = pv.baseTitle;
+    // The page behind, made right before the bloom reveals it (or after the slide).
+    let settled = false;
+    const settle = function () {
+      if (settled) return;
+      settled = true;
       lockScroll(false);
-
       if (pv.viaNav) window.scrollTo(0, pv.returnScroll);
       else {
         // Deep link: land the visitor on the tile they just looked at.
         const t = pv.origin;
         if (t && t.getBoundingClientRect) {
           const r = t.getBoundingClientRect();
-          window.scrollTo(0, Math.max(0, window.scrollY + r.top - (window.innerHeight - r.height) / 2));
+          if (r.height) window.scrollTo(0, Math.max(0, window.scrollY + r.top - (window.innerHeight - r.height) / 2));
         }
       }
+    };
+    // Runs once per close, whichever of transitionend / the wipe / the fallback lands first.
+    let done = false;
+    const finish = function () {
+      if (done) return;
+      done = true;
+      pv.sheet.removeEventListener('transitionend', onEnd);
+      clearTimeout(fallback);
+      if (pv.open) return; // reopened meanwhile (its own open owns the dialog now)
+      settle();
+      pv.dlg.classList.remove('is-open', 'is-closing');
+      if (pv.dlg.open) pv.dlg.close();
+      pv.dlg.classList.remove('is-wiping');
+      if (window.FX && FX.wipe && typeof FX.wipe.clear === 'function') FX.wipe.clear(pv.dlg);
+      teardownMedia();
+      pv.content.replaceChildren();
+      pv.slug = null;
+      doc.title = pv.baseTitle;
       if (pv.origin && pv.origin.focus) { try { pv.origin.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
       if ('scrollRestoration' in history) history.scrollRestoration = 'auto';
       syncAllTileVideos();
       pv.onToggle.forEach(function (f) { f(); });
+      if (fxInst.tube && typeof fxInst.tube.refresh === 'function') fxInst.tube.refresh();
     };
     const onEnd = function (e) { if (e.target === pv.sheet && e.propertyName === 'transform') finish(); };
     let fallback = 0;
 
     if (reduced()) { finish(); return; }
+    if (canWipe()) {
+      // Unlock and restore the scroll first, so the page the bloom uncovers is
+      // already the right one; the close point is measured after that.
+      settle();
+      pv.wipeRun++;
+      pv.dlg.classList.add('is-wiping');
+      pv.dlg.classList.remove('is-closing');
+      FX.wipe.close(pv.dlg, originPoint(pv.origin)).then(finish, finish);
+      fallback = setTimeout(finish, 1600);
+      return;
+    }
+    pv.dlg.classList.remove('is-wiping');
     pv.dlg.classList.add('is-closing');
     pv.dlg.classList.remove('is-open');
     pv.sheet.addEventListener('transitionend', onEnd);
@@ -722,7 +841,7 @@
     if (slug === pv.slug) return;
     pv.slug = slug; // so rapid prev/next presses step from the target
     // Deep links return to whichever tile was last viewed; clicks return to the clicked tile.
-    if (!pv.viaNav) pv.origin = grid.tiles.get(slug) || pv.origin;
+    if (!pv.viaNav) pv.origin = originFor(slug) || pv.origin;
     clearTimeout(pv.swapTimer);
     // Focus on a link inside the old content (e.g. "next project") would be lost
     // when it is replaced: move it to the new title instead.
@@ -793,6 +912,7 @@
   }
 
   function teardownMedia() {
+    if (pv.revealIO) { pv.revealIO.disconnect(); pv.revealIO = null; }
     pv.videos.forEach(function (v) {
       if (pv.io) pv.io.unobserve(v);
       try { v.pause(); v.removeAttribute('src'); } catch (e) { /* ignore */ }
@@ -819,11 +939,12 @@
 
     // Header
     const meta = h('dl', { class: 'pv__meta' });
-    [['year', p.year], ['where', p.where], ['role', p.role]].forEach(function (r) {
-      if (r[1]) meta.append(h('dt', { text: r[0] }), h('dd', { text: r[1] }));
+    [['Year', p.year], ['Where', p.where], ['Role', p.role]].forEach(function (r) {
+      if (r[1]) meta.append(h('div', { class: 'pv__meta-row' }, [h('dt', { text: r[0] }), h('dd', { text: r[1] })]));
     });
+    // Tags read as one quiet line, the way a book lists its subjects.
     const tags = Array.isArray(p.tags) && p.tags.length
-      ? h('ul', { class: 'chips', 'aria-label': 'Tags' }, p.tags.map(function (t) { return h('li', { text: t }); }))
+      ? h('p', { class: 'pv__tags' }, [h('span', { class: 'sr-only', text: 'Tags: ' }), p.tags.join(', ')])
       : null;
     const text = h('div', { class: 'pv__text' }, (p.body || []).map(function (para) { return h('p', { html: para }); }));
     $$('a[href^="http"]', text).forEach(markNewTab);
@@ -837,7 +958,6 @@
     // a plain div: the dialog shouldn't expose a second banner landmark
     const head = h('div', { class: 'pv__head' }, [
       h('div', { class: 'pv__intro' }, [
-        h('p', { class: 'pv__kicker', text: nb ? 'No. ' + pad2(nb.i + 1) : 'project' }),
         h('h2', { class: 'pv__title', id: 'pv-title', tabindex: '-1', text: p.title }),
         h('p', { class: 'pv__deck', text: p.caption })
       ]),
@@ -845,16 +965,49 @@
     ]);
 
     const gallery = buildGallery(p);
-
-    const nextBlock = nb && nb.n > 1 ? h('div', { class: 'pv__next-block' },
-      h('a', { class: 'pv__next-link', href: '#/work/' + nb.next.slug, 'data-go': nb.next.slug }, [
-        h('span', { class: 'pv__next-k', text: 'next project' }),
-        h('span', { class: 'pv__next-t' }, [nb.next.title + ' ', h('span', { class: 'arr', 'aria-hidden': 'true', text: '→' })]),
-        h('span', { class: 'pv__next-c', text: nb.next.caption })
-      ])) : null;
+    const nextBlock = nb && nb.n > 1 ? buildNext(nb.next) : null;
 
     pv.content.replaceChildren.apply(pv.content, [head, gallery, nextBlock].filter(Boolean));
     doc.title = p.title + ' — Richard Ding';
+    revealGallery();
+  }
+
+  // "Next": the following project (same order as the bar's next link), its title
+  // large, its cover small beside it.
+  function buildNext(n) {
+    const c = n.cover || {};
+    // a thumbnail never animates: video posters and the stills of animated drawings
+    const src = c.type === 'video' ? c.poster : (c.still || c.src);
+    const a = +c.aspect > 0 ? +c.aspect : 1.33;
+    const thumb = src ? h('span', {
+      class: 'pv__next-thumb' + (c.tone === 'light' ? ' is-light' : ''),
+      'aria-hidden': 'true',
+      style: { '--a': String(clamp(a, .8, 1.8)), '--tile-bg': c.bg || '' }
+    }, h('img', {
+      src: c.type === 'video' || /\.svg$/i.test(src) ? src : pickSrc(src),
+      alt: '', loading: 'lazy', decoding: 'async', draggable: 'false',
+      class: c.fit === 'contain' || c.tone === 'light' ? 'is-contain' : null
+    })) : null;
+    return h('div', { class: 'pv__next-block' },
+      h('a', { class: 'pv__next-link', href: '#/work/' + n.slug, 'data-go': n.slug }, [
+        h('span', { class: 'pv__next-text' }, [
+          h('span', { class: 'pv__next-k', text: 'Next' }),
+          h('span', { class: 'pv__next-t' }, [
+            h('span', { class: 'pv__next-tt', text: n.title }), ' ',
+            h('span', { class: 'arr', 'aria-hidden': 'true', text: '→' })
+          ]),
+          n.caption ? h('span', { class: 'pv__next-c', text: n.caption }) : null
+        ]),
+        thumb
+      ]));
+  }
+
+  // Gallery figures arrive like the grid's tiles: a short plain fade.
+  // Observed inside the dialog's own scroller.
+  function revealGallery() {
+    if (pv.revealIO) { pv.revealIO.disconnect(); pv.revealIO = null; }
+    const figs = $$('.g-item', pv.content);
+    pv.revealIO = revealOnce(figs, 'will-reveal', 60, 500, pv.sheet);
   }
 
   function buildGallery(p) {
@@ -1354,6 +1507,148 @@
       hero.removeEventListener('pointerdown', done);
     };
     hero.addEventListener('pointerdown', done);
+    setupHeadline(hero);
+    setupHeroDrift(hero);
+  }
+
+  /* The headline rises line by line out of a mask, then the <em> words fill with
+     the accent from left to right, like liquid entering a channel.
+     The words are split into spans for this; the <h1> keeps the whole sentence as
+     its aria-label and the spans are aria-hidden, so it is still read as one line.
+     With motion off it is never split: the static headline is the final state. */
+  function setupHeadline(hero) {
+    const h1 = $('.hero__title', hero);
+    if (!h1) return;
+    const showStatic = function () { h1.classList.add('is-static'); };
+    if (reduced()) { showStatic(); return; }
+
+    // Collect the text as pieces { t, em }, then cut it into words at the spaces.
+    // A word can span pieces ("<em>liquid</em>," is one word).
+    const pieces = [];
+    (function walk(node, em) {
+      node.childNodes.forEach(function (n) {
+        if (n.nodeType === 3) pieces.push({ t: n.nodeValue, em: em });
+        else if (n.nodeType === 1) walk(n, em || n.tagName === 'EM');
+      });
+    })(h1, false);
+    const words = [];
+    let cur = null;
+    pieces.forEach(function (pc) {
+      pc.t.split(/(\s+)/).forEach(function (bit) {
+        if (!bit) return;
+        if (/^\s+$/.test(bit)) { cur = null; return; }
+        if (!cur) { cur = []; words.push(cur); }
+        cur.push({ t: bit, em: pc.em });
+      });
+    });
+    if (!words.length) { showStatic(); return; }
+
+    const label = h1.textContent.replace(/\s+/g, ' ').trim();
+    const ems = [];
+    const spans = words.map(function (w) {
+      const inner = h('span', { class: 'hw__i' }, w.map(function (pc) {
+        if (!pc.em) return pc.t;
+        const e = h('em', { class: 'hw__em', text: pc.t });
+        ems.push(e);
+        return e;
+      }));
+      return h('span', { class: 'hw', 'aria-hidden': 'true' }, inner);
+    });
+    const kids = [];
+    spans.forEach(function (s, i) { if (i) kids.push(' '); kids.push(s); });
+    h1.setAttribute('aria-label', label);
+    h1.replaceChildren.apply(h1, kids);
+    h1.classList.add('is-split', 'is-pre');
+
+    // Lines are whatever the browser wrapped: group the words by their offsetTop.
+    const measure = function () {
+      let line = -1, top = null;
+      spans.forEach(function (s) {
+        const t = s.offsetTop;
+        if (top === null || Math.abs(t - top) > 4) { line++; top = t; }
+        s.style.setProperty('--ln', String(line));
+      });
+      return line + 1;
+    };
+
+    let started = false, doneTimer = 0;
+    const finish = function () {
+      clearTimeout(doneTimer);
+      h1.classList.remove('is-pre', 'is-rising', 'is-filling');
+      h1.classList.add('is-done');
+      window.removeEventListener('resize', onResize);
+      doc.removeEventListener('motionchange', onMotion);
+    };
+    const start = function () {
+      if (started) return;
+      started = true;
+      if (reduced()) { finish(); return; }
+      const lines = measure();
+      // each em starts filling once its own line has nearly risen; then a beat apart
+      ems.forEach(function (e, i) {
+        const ln = +(e.closest('.hw').style.getPropertyValue('--ln')) || 0;
+        e.style.setProperty('--fd', (ln * 90 + 760 + i * 240) + 'ms');
+      });
+      h1.classList.add('is-rising', 'is-filling');
+      void h1.offsetWidth; // commit the masked start state
+      requestAnimationFrame(function () {
+        h1.classList.remove('is-pre');
+        h1.classList.add('is-go');
+      });
+      const total = Math.max((lines - 1) * 90 + 900, ems.length ? (lines - 1) * 90 + 760 + (ems.length - 1) * 240 + 700 : 0);
+      doneTimer = setTimeout(finish, total + 120);
+    };
+    // Re-group lines on resize while the intro is still to come or running.
+    let rt = 0;
+    const onResize = function () {
+      clearTimeout(rt);
+      rt = setTimeout(function () { if (!h1.classList.contains('is-done')) measure(); }, 120);
+    };
+    const onMotion = function () { if (reduced()) finish(); };
+    window.addEventListener('resize', onResize, { passive: true });
+    doc.addEventListener('motionchange', onMotion);
+
+    // Measure in the real face: wait for the fonts (briefly), then go.
+    const fontsReady = doc.fonts && doc.fonts.ready ? doc.fonts.ready : Promise.resolve();
+    Promise.race([fontsReady, new Promise(function (r) { setTimeout(r, 1200); })]).then(function () {
+      requestAnimationFrame(start);
+    });
+    // if anything above throws or stalls, never leave the headline masked
+    setTimeout(function () { if (!started) start(); }, 2500);
+  }
+
+  /* As the hero scrolls away its words drift up a little faster than the page and
+     fade out by ~80% of the hero's height. One CSS variable pair, set in rAF;
+     transform and opacity only. Nothing runs once the hero is off screen. */
+  function setupHeroDrift(hero) {
+    const text = $('.hero__text', hero);
+    if (!text) return;
+    let raf = 0, H = hero.offsetHeight || window.innerHeight, applied = false;
+    const clear = function () {
+      if (!applied) return;
+      text.style.removeProperty('--hy');
+      text.style.removeProperty('--ho');
+      applied = false;
+    };
+    const update = function () {
+      raf = 0;
+      if (reduced()) { clear(); return; }
+      const y = window.scrollY;
+      if (y > H) { // past the hero: leave it faded, stop writing
+        if (text.style.getPropertyValue('--ho') !== '0') { text.style.setProperty('--ho', '0'); applied = true; }
+        return;
+      }
+      const p = clamp(y / (H * .8), 0, 1);
+      text.style.setProperty('--hy', (-y * .25).toFixed(1) + 'px');
+      text.style.setProperty('--ho', (1 - p).toFixed(3));
+      applied = true;
+    };
+    const req = function () { if (!raf) raf = requestAnimationFrame(update); };
+    window.addEventListener('scroll', req, { passive: true });
+    window.addEventListener('resize', function () { H = hero.offsetHeight || window.innerHeight; req(); }, { passive: true });
+    doc.addEventListener('motionchange', req);
+    if (mqReduce.addEventListener) mqReduce.addEventListener('change', req);
+    update();
   }
 
   function setupReel() {
@@ -1438,6 +1733,18 @@
     const portrait = doc.getElementById('portrait');
     if (portrait) mountFX('thermal', portrait, { src: portrait.getAttribute('data-src'), alt: portrait.getAttribute('data-alt') });
     mountFX('goose', doc.body, { autoDelayMs: 12000 });
+
+    // The plumbing: each is its own file under fx/ and optional, like the toys.
+    fxInst.worklist = mountFX('worklist', doc.getElementById('work-list'), { projects: PROJECTS, order: [].concat.apply([], LAYOUT) });
+    mountFX('timeline', doc.getElementById('cv-timeline'), { cv: SITE && SITE.cv, degree: SITE && SITE.degree });
+    mountFX('meniscus', doc.getElementById('top'), { side: 'bottom' });
+    mountFX('meniscus', doc.getElementById('contact'), { side: 'top' });
+    fxInst.tube = mountFX('tube', doc.body);
+    // The work section changes height when it switches between grid and list:
+    // re-route the tube once the switch has settled.
+    doc.addEventListener('workviewchange', function () {
+      if (fxInst.tube && typeof fxInst.tube.refresh === 'function') fxInst.tube.refresh();
+    });
   }
 
   /* ======================================================================
@@ -1455,6 +1762,7 @@
     setupGoose();
     setupClock();
     const hasOverlay = setupOverlay();
+    if (hasOverlay) setupWorkLinks();
     setupCursor();
     mountAll();
 
