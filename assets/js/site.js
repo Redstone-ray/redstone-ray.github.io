@@ -724,12 +724,13 @@
     // Deep links (no click) bloom from the middle of the screen.
     const point = pend.point || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
+    const wipe = canWipe();
+    keepPace(1600);
     renderProject(slug);
     lockScroll(true);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
     pv.dlg.classList.remove('is-closing');
-    const wipe = canWipe();
     // The bloom replaces the slide: the sheet sits still while the front grows.
     if (wipe) pv.dlg.classList.add('is-wiping', 'is-open');
     if (!pv.dlg.open) pv.dlg.showModal();
@@ -740,7 +741,9 @@
     if (wipe) {
       const run = ++pv.wipeRun;
       FX.wipe.open(pv.dlg, point).then(function () {
-        if (run === pv.wipeRun && pv.open) pv.dlg.classList.remove('is-wiping');
+        if (run === pv.wipeRun && pv.open) {
+          pv.dlg.classList.remove('is-wiping');
+        }
       });
     } else if (reduced()) pv.dlg.classList.add('is-open');
     else {
@@ -766,6 +769,7 @@
 
   function closeOverlay() {
     if (!pv.open) return;
+    keepPace(1300);
     pv.open = false;
     clearTimeout(pv.closeTimer);
     pv.videos.forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } });
@@ -1699,6 +1703,35 @@
     sync();
   }
 
+  /* ======================================================================
+     Pacer: full frame rate while the visitor is interacting
+     ======================================================================
+     With nothing on screen changing but a playing video, Chrome drops the whole
+     page to the video's frame rate (25–30 fps beside the looping tiles) and needs
+     several frames to speed back up. A project opened right then starts its bloom
+     at 30 fps. So while the pointer moves, a key or finger goes down, or a project
+     is opening or closing, a 2px layer moves by one pixel (.pace in site.css). */
+  const pace = { el: null, timer: 0, last: 0 };
+  function keepPace(ms) {
+    if (!pace.el || reduced()) return;
+    pace.el.classList.add('is-on');
+    clearTimeout(pace.timer);
+    pace.timer = setTimeout(function () { pace.el.classList.remove('is-on'); }, ms || 900);
+  }
+  function setupPacer() {
+    pace.el = h('div', { class: 'pace', 'aria-hidden': 'true' });
+    doc.body.append(pace.el);
+    const kick = function () { keepPace(900); };
+    // pointermove fires constantly: re-arm at most a few times a second
+    doc.addEventListener('pointermove', function (e) {
+      if (e.timeStamp - pace.last < 250) return;
+      pace.last = e.timeStamp;
+      keepPace(900);
+    }, { passive: true });
+    doc.addEventListener('pointerdown', kick, { passive: true });
+    doc.addEventListener('keydown', kick, { passive: true });
+  }
+
   function setupGoose() {
     doc.addEventListener('click', function (e) {
       const b = e.target.closest && e.target.closest('[data-goose]');
@@ -1752,6 +1785,7 @@
      ====================================================================== */
   function boot() {
     setupMotion();
+    setupPacer();
     renderContent();
     buildGrid();
     setupAnchors();

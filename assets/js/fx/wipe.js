@@ -146,8 +146,9 @@
     c.className = 'fx-wipe-rim';
     c.setAttribute('aria-hidden', 'true');
     c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;pointer-events:none;display:block;margin:0;padding:0;border:0';
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = window.innerWidth, h = window.innerHeight;
+    // At most 2x, and at most ~6M pixels (a 5K screen at 2x would be 14M, cleared every frame).
+    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, w * h))));
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     el.appendChild(c);
     const ctx = c.getContext('2d');

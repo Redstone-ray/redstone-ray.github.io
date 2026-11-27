@@ -1415,6 +1415,28 @@ html.js .cv__group.will-reveal.is-in { opacity: 1; transform: none; transition: 
 /* The bloom (fx/wipe.js) reveals the sheet through a clip-path: no slide, no fade. */
 .pv.is-wiping .pv__sheet { transform: none; transition: none; }
 .pv.is-wiping .pv__scrim { opacity: 1; transition: none; }
+/* The bloom re-clips this dialog on every frame, so everything inside it is
+   repainted on every frame. Keep that cheap: no film grain (an SVG turbulence
+   filter) and no frosted bar (a blur pass). */
+.pv.is-wiping { will-change: clip-path; }
+.pv.is-wiping::after { display: none; }
+.pv.is-wiping .pv__bar { -webkit-backdrop-filter: none; backdrop-filter: none; background-color: var(--bg); }
+
+/* Pacer (site.js keepPace): a 2px, all-but-invisible layer that moves by a pixel
+   while the visitor is interacting. Chrome matches the whole page's frame rate
+   to a playing video when nothing else on screen is changing (so 25–30 fps
+   beside the looping tiles), and takes several frames to speed back up; the
+   bloom's first frames then stutter. One more thing changing keeps full rate. */
+.pace {
+  position: fixed; left: 0; top: 0; width: 2px; height: 2px;
+  pointer-events: none; opacity: .01; background: var(--ink);
+  will-change: transform; z-index: 1;
+}
+.pace.is-on { animation: pace .25s linear infinite alternate; }
+@keyframes pace { from { transform: translateX(0); } to { transform: translateX(1px); } }
+html.motion-off .pace { display: none; }
+@media (prefers-reduced-motion: reduce) { .pace { display: none; } }
+@media print { .pace { display: none; } }
 .pv.is-closing .pv__sheet {
   transform: translateY(100%);
   transition: transform .55s cubic-bezier(.7, 0, .84, 0);
