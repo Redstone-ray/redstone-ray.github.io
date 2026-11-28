@@ -518,7 +518,7 @@
     if (mqReduce.addEventListener) mqReduce.addEventListener('change', syncAllTileVideos);
   }
   function syncTileVideo(v) {
-    const want = v._visible && !reduced() && !doc.hidden && !pv.open;
+    const want = v._visible && !reduced() && !doc.hidden && !pv.open && !pv.quiet;
     if (want) safePlay(v); else if (!v.paused) v.pause();
   }
   function syncAllTileVideos() { grid.videos.forEach(syncTileVideo); }
@@ -587,7 +587,7 @@
     open: false, slug: null, viaNav: false,
     returnScroll: 0, returnHash: '', origin: null,
     pending: null, io: null, revealIO: null, videos: [], onToggle: [],
-    closeTimer: 0, swapTimer: 0, baseTitle: doc.title, wipeRun: 0
+    closeTimer: 0, swapTimer: 0, baseTitle: doc.title, wipeRun: 0, quiet: false, openWaiting: false
   };
   const fxInst = { worklist: null, tube: null };
 
@@ -624,7 +624,59 @@
 
   // One handler for every way into a project from the page (grid tiles and list
   // rows): remember where the visitor was so "all work", Back and Esc return there.
+  /* While a playing video is the only thing changing on screen, Chrome runs the
+     whole page at the video's frame rate (25–30 fps beside the looping tiles) and
+     takes about a quarter of a second to speed back up once it stops. The bloom
+     started in that window ran at 30 fps: the jitter. So the tile videos are
+     paused the moment a project is pressed, and the bloom waits (at most ~0.3 s)
+     for full-rate frames before it moves. */
+  function quietTiles() {
+    pv.quiet = true;
+    grid.videos.forEach(function (v) { if (!v.paused) { try { v.pause(); } catch (e) { /* ignore */ } } });
+  }
+  function whenFast(maxMs) {
+    return new Promise(function (resolve) {
+      let last = 0, good = 0, done = false;
+      const end = function () { if (!done) { done = true; resolve(); } };
+      const timer = setTimeout(end, maxMs || 320);
+      const f = function (now) {
+        if (done) return;
+        // Six frames in a row faster than 40 fps (60 Hz screens pass at once). Two
+        // weren't enough: Chrome emits a couple of fast frames right after the
+        // videos pause, then drops back to 30 fps for a few more.
+        if (last) { good = now - last < 25 ? good + 1 : 0; if (good >= 6) { clearTimeout(timer); end(); return; } }
+        last = now;
+        requestAnimationFrame(f);
+      };
+      requestAnimationFrame(f);
+    });
+  }
+
+  // Decode the project's first pictures (and video posters) before the bloom
+  // moves, so the browser isn't decoding a large image mid-animation.
+  function decodeFirst() {
+    const srcs = [];
+    $$('.g-item', pv.content).slice(0, 3).forEach(function (fig) {
+      const img = fig.querySelector('img');
+      const vid = fig.querySelector('video');
+      if (img) srcs.push(img.currentSrc || img.src);
+      else if (vid && vid.poster) srcs.push(vid.poster);
+    });
+    return Promise.all(srcs.filter(Boolean).map(function (src) {
+      const im = new Image();
+      im.src = src;
+      return im.decode ? im.decode().catch(function () {}) : null;
+    }));
+  }
+
   function setupWorkLinks() {
+    // Pressing a project gives the frame rate a head start before the click lands.
+    doc.addEventListener('pointerdown', function (e) {
+      const a = e.target.closest && e.target.closest('a[href^="#/work/"]');
+      if (!a || e.button !== 0 || !a.closest('#grid, #work-list') || !canWipe()) return;
+      quietTiles();
+      setTimeout(function () { if (!pv.open && !pv.openWaiting) { pv.quiet = false; syncAllTileVideos(); } }, 900);
+    }, { passive: true });
     doc.addEventListener('click', function (e) {
       const a = e.target.closest && e.target.closest('a[href^="#/work/"]');
       if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -725,14 +777,18 @@
     const point = pend.point || { x: window.innerWidth / 2, y: window.innerHeight / 2 };
 
     const wipe = canWipe();
-    keepPace(1600);
+    if (wipe) quietTiles();
     renderProject(slug);
     lockScroll(true);
     if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
 
     pv.dlg.classList.remove('is-closing');
     // The bloom replaces the slide: the sheet sits still while the front grows.
-    if (wipe) pv.dlg.classList.add('is-wiping', 'is-open');
+    // Until the bloom moves, the dialog is clipped to the point it grows from.
+    if (wipe) {
+      pv.dlg.classList.add('is-wiping', 'is-open');
+      pv.dlg.style.clipPath = 'circle(0px at ' + point.x.toFixed(1) + 'px ' + point.y.toFixed(1) + 'px)';
+    }
     if (!pv.dlg.open) pv.dlg.showModal();
     pv.sheet.scrollTop = 0;
     pv.sheet.classList.remove('is-scrolled');
@@ -740,10 +796,19 @@
 
     if (wipe) {
       const run = ++pv.wipeRun;
-      FX.wipe.open(pv.dlg, point).then(function () {
-        if (run === pv.wipeRun && pv.open) {
-          pv.dlg.classList.remove('is-wiping');
-        }
+      pv.openWaiting = true;
+      Promise.race([
+        Promise.all([whenFast(400), decodeFirst()]),
+        new Promise(function (done) { setTimeout(done, 450); })
+      ]).then(function () {
+        if (run !== pv.wipeRun || !pv.open) return;
+        pv.openWaiting = false;
+        return FX.wipe.open(pv.dlg, point).then(function () {
+          if (run === pv.wipeRun && pv.open) {
+            pv.dlg.classList.remove('is-wiping');
+            pv.videos.forEach(syncOverlayVideo);
+          }
+        });
       });
     } else if (reduced()) pv.dlg.classList.add('is-open');
     else {
@@ -769,8 +834,8 @@
 
   function closeOverlay() {
     if (!pv.open) return;
-    keepPace(1300);
     pv.open = false;
+    pv.quiet = true;   // tile videos stay paused until the bloom has closed
     clearTimeout(pv.closeTimer);
     pv.videos.forEach(function (v) { try { v.pause(); } catch (e) { /* ignore */ } });
 
@@ -809,6 +874,7 @@
       doc.title = pv.baseTitle;
       if (pv.origin && pv.origin.focus) { try { pv.origin.focus({ preventScroll: true }); } catch (e) { /* ignore */ } }
       if ('scrollRestoration' in history) history.scrollRestoration = 'auto';
+      pv.quiet = false;
       syncAllTileVideos();
       pv.onToggle.forEach(function (f) { f(); });
       if (fxInst.tube && typeof fxInst.tube.refresh === 'function') fxInst.tube.refresh();
@@ -821,11 +887,17 @@
       // Unlock and restore the scroll first, so the page the bloom uncovers is
       // already the right one; the close point is measured after that.
       settle();
-      pv.wipeRun++;
+      const run = ++pv.wipeRun;
+      // Closed before the opening bloom even started: nothing to retract.
+      if (pv.openWaiting) { pv.openWaiting = false; finish(); return; }
       pv.dlg.classList.add('is-wiping');
       pv.dlg.classList.remove('is-closing');
-      FX.wipe.close(pv.dlg, originPoint(pv.origin)).then(finish, finish);
-      fallback = setTimeout(finish, 1600);
+      // The project's videos just paused: let the frame rate recover first.
+      whenFast(400).then(function () {
+        if (run !== pv.wipeRun || pv.open) return;
+        FX.wipe.close(pv.dlg, originPoint(pv.origin)).then(finish, finish);
+      });
+      fallback = setTimeout(finish, 2050);
       return;
     }
     pv.dlg.classList.remove('is-wiping');
@@ -1265,6 +1337,8 @@
 
   function syncOverlayVideo(v) {
     if (!pv.open) { if (!v.paused) v.pause(); return; }
+    // Starting a video decoder under the moving bloom drops frames: wait for it.
+    if (pv.dlg.classList.contains('is-wiping')) { if (!v.paused) v.pause(); return; }
     if (v._userPaused) return;
     const auto = !reduced() || v._userPlayed;
     if (v._visible && auto && !doc.hidden) safePlay(v);
@@ -1703,35 +1777,6 @@
     sync();
   }
 
-  /* ======================================================================
-     Pacer: full frame rate while the visitor is interacting
-     ======================================================================
-     With nothing on screen changing but a playing video, Chrome drops the whole
-     page to the video's frame rate (25–30 fps beside the looping tiles) and needs
-     several frames to speed back up. A project opened right then starts its bloom
-     at 30 fps. So while the pointer moves, a key or finger goes down, or a project
-     is opening or closing, a 2px layer moves by one pixel (.pace in site.css). */
-  const pace = { el: null, timer: 0, last: 0 };
-  function keepPace(ms) {
-    if (!pace.el || reduced()) return;
-    pace.el.classList.add('is-on');
-    clearTimeout(pace.timer);
-    pace.timer = setTimeout(function () { pace.el.classList.remove('is-on'); }, ms || 900);
-  }
-  function setupPacer() {
-    pace.el = h('div', { class: 'pace', 'aria-hidden': 'true' });
-    doc.body.append(pace.el);
-    const kick = function () { keepPace(900); };
-    // pointermove fires constantly: re-arm at most a few times a second
-    doc.addEventListener('pointermove', function (e) {
-      if (e.timeStamp - pace.last < 250) return;
-      pace.last = e.timeStamp;
-      keepPace(900);
-    }, { passive: true });
-    doc.addEventListener('pointerdown', kick, { passive: true });
-    doc.addEventListener('keydown', kick, { passive: true });
-  }
-
   function setupGoose() {
     doc.addEventListener('click', function (e) {
       const b = e.target.closest && e.target.closest('[data-goose]');
@@ -1785,7 +1830,6 @@
      ====================================================================== */
   function boot() {
     setupMotion();
-    setupPacer();
     renderContent();
     buildGrid();
     setupAnchors();

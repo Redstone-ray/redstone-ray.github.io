@@ -147,8 +147,11 @@
     c.setAttribute('aria-hidden', 'true');
     c.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:2147483000;pointer-events:none;display:block;margin:0;padding:0;border:0';
     const w = window.innerWidth, h = window.innerHeight;
-    // At most 2x, and at most ~6M pixels (a 5K screen at 2x would be 14M, cleared every frame).
-    const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1, Math.sqrt(6e6 / Math.max(1, w * h))));
+    // 1x, whatever the screen. The canvas is redrawn and re-uploaded to the GPU on
+    // every frame; at 2x on a laptop that's ~6M pixels a frame, which alone dropped
+    // the bloom to 60 fps (worst from the first tile, where the front is longest).
+    // A 2px line loses almost nothing at 1x.
+    const dpr = 1;
     c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
     el.appendChild(c);
     const ctx = c.getContext('2d');
@@ -161,6 +164,8 @@
     if (!rim || !rim.ctx) return;
     const ctx = rim.ctx;
     ctx.clearRect(0, 0, rim.w, rim.h);
+    // Faded out: drop the canvas so the rest of the move uploads nothing.
+    if (alpha <= 0.01 && s > 0.5) { removeRim(run); return; }
     if (alpha <= 0.01 || s <= 0) return;
     // The canvas sits in the viewport; the clip polygon is in el's box.
     const pts = points(run, s, RIM_INSET + RIM_W / 2);
@@ -245,8 +250,10 @@
             const s = dir === 'open' ? from + (1 - from) * e : from * (1 - e);
             run.s = s;
             el.style.clipPath = polygon(points(run, s, 0));
-            // The rim fades out over the last third of the move.
-            drawRim(run, s, 1 - smooth(2 / 3, 1, t));
+            // The rim lives while the fingers form, then fades. Opening, it's gone by
+            // 60% of the move: the late, near-full-screen frames are the costly ones,
+            // and painting a screen-sized canvas then dropped them to 60 fps.
+            drawRim(run, s, dir === 'open' ? 1 - smooth(0.35, 0.6, t) : 1 - smooth(2 / 3, 1, t));
             if (t >= 1) { stop(el, run, dir === 'open' ? 'open' : 'closed'); return; }
             run.raf = requestAnimationFrame(frame);
           } catch (err) {
