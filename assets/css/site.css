@@ -1038,7 +1038,6 @@ html[data-theme="filled"] .portrait { filter: brightness(.86); }
   background: var(--tile);
 }
 .reel__video { width: 100%; height: 100%; object-fit: cover; }
-.reel figcaption,
 .g-cap {
   margin-top: 12px;
   font: 400 15px/1.5 var(--font-ui);
@@ -1092,32 +1091,6 @@ html[data-theme="filled"] .portrait { filter: brightness(.86); }
 html:not(.js) .toy__ph { font-size: 0; }
 html:not(.js) .toy__ph::after { content: "needs JavaScript"; font-size: var(--fs-meta); }
 .toy__stage--full { height: min(64vh, 620px); min-height: 380px; }
-
-.goose-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 16px;
-  margin-top: clamp(48px, 4.8vw, 72px);
-}
-.goose-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  padding: 10px 16px 10px 12px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  font: 400 15px/1 var(--font-ui);
-  color: var(--ink);
-  transition: border-color .3s, background-color .3s, transform .5s var(--ease-out);
-}
-.goose-btn:active { transform: scale(.97); }
-.goose-btn svg { width: 18px; height: 18px; transition: transform .6s var(--ease-out); }
-@media (hover: hover) {
-  .goose-btn:hover { border-color: var(--ink); }
-  .goose-btn:hover svg { transform: rotate(-12deg) translateY(-1px); }
-}
-.goose-note { font: 400 var(--fs-meta)/1.4 var(--font-ui); letter-spacing: .01em; color: var(--ink-3); }
 
 @media (max-width: 599px) {
   .toy__stage { height: 380px; }
@@ -1972,7 +1945,7 @@ html.motion-off .cv__group.will-reveal { opacity: 1 !important; transform: none 
 html.motion-off .hero__text { transform: none; opacity: 1; }
 
 @media print {
-  .hd, .hero__fx, .hero__hint, .hero__cue, .hero__pause, .cursor, .goose-row, .pv, .viewsw { display: none !important; }
+  .hd, .hero__fx, .hero__hint, .hero__cue, .hero__pause, .cursor, .pv, .viewsw { display: none !important; }
   .hero__text { transform: none !important; opacity: 1 !important; }
   .hero { height: auto; min-height: 0; background: none; color: #000; padding: 40px 0; }
   .hero__title { color: #000; }

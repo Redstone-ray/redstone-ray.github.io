@@ -1777,14 +1777,6 @@
     sync();
   }
 
-  function setupGoose() {
-    doc.addEventListener('click', function (e) {
-      const b = e.target.closest && e.target.closest('[data-goose]');
-      if (!b) return;
-      doc.dispatchEvent(new CustomEvent('goose:release'));
-    });
-  }
-
   /* ======================================================================
      FX mounting (each toy is optional; a broken one never breaks the page)
      ====================================================================== */
@@ -1837,7 +1829,6 @@
     setupTheme();
     setupHero();
     setupReel();
-    setupGoose();
     setupClock();
     const hasOverlay = setupOverlay();
     if (hasOverlay) setupWorkLinks();
